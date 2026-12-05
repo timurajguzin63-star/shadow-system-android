@@ -1,0 +1,197 @@
+
+name: Build SHADOW SYSTEM APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download project
+        uses: actions/checkout@v4
+
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Create Android project
+        run: |
+          mkdir -p app/src/main/java/com/shadowsystem/app
+
+          cat > settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "ShadowSystem"
+          include(":app")
+          EOF
+
+          cat > build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application") version "8.7.3" apply false
+          }
+          EOF
+
+          cat > app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+          }
+
+          android {
+              namespace = "com.shadowsystem.app"
+              compileSdk = 35
+
+              defaultConfig {
+                  applicationId = "com.shadowsystem.app"
+                  minSdk = 23
+                  targetSdk = 35
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
+                  android:label="SHADOW SYSTEM"
+                  android:usesCleartextTraffic="false">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/shadowsystem/app/MainActivity.kt <<'EOF'
+          package com.shadowsystem.app
+
+          import android.app.Activity
+          import android.os.Bundle
+          import android.webkit.WebView
+          import android.webkit.WebViewClient
+
+          class MainActivity : Activity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+
+                  val web = WebView(this)
+                  web.settings.javaScriptEnabled = true
+                  web.settings.domStorageEnabled = true
+                  web.webViewClient = WebViewClient()
+                  setContentView(web)
+
+                  web.loadDataWithBaseURL(null, """
+          <!DOCTYPE html>
+          <html lang="ru">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <meta charset="UTF-8">
+          <style>
+          body{background:#080b18;color:#f4f7ff;font-family:Arial;padding:20px}
+          .box{background:#151f38;border:1px solid #354b72;border-radius:18px;padding:18px;margin:14px 0}
+          h1{color:#59d9ff}button{background:#6650bd;color:white;border:0;border-radius:10px;padding:13px;margin:5px;font-size:15px}
+          .muted{color:#aab6d0}strong{color:#59d9ff}
+          </style>
+          <h1>SHADOW SYSTEM</h1>
+          <p class="muted">STREET WORKOUT PRO · BETA 1.0</p>
+          <div class="box">
+          <h2>Охотник E</h2>
+          <p>Уровень: <strong id="level">1</strong></p>
+          <p>Опыт: <strong id="xp">0</strong> XP</p>
+          <p id="progress">0 / 100 XP</p>
+          </div>
+          <div class="box">
+          <h3>Тренировка</h3>
+          <p>Выбери выполненное упражнение:</p>
+          <button onclick="train()">Тренировка завершена</button>
+          <p class="muted">Тренируйся с правильной техникой и отдыхай.</p>
+          </div>
+          <div class="box">
+          <h3>Школа элементов</h3>
+          <p>Планш · Front Lever · L-sit · Стойка на руках</p>
+          <p class="muted">Изучай навыки постепенно, начиная с подготовки.</p>
+          </div>
+          <div class="box">
+          <h3>Таймер отдыха</h3>
+          <h2 id="timer">01:00</h2>
+          <button onclick="start()">Старт</button>
+          <button onclick="reset()">Сброс</button>
+          </div>
+          <script>
+          let xp=Number(localStorage.xp||0),seconds=60,clock=null;
+          function draw(){
+            document.getElementById('xp').textContent=xp;
+            document.getElementById('level').textContent=Math.floor(xp/100)+1;
+            document.getElementById('progress').textContent=(xp%100)+' / 100 XP';
+          }
+          function train(){
+            xp+=15;
+            localStorage.xp=xp;
+            draw();
+            alert('Тренировка записана! +15 XP');
+          }
+          function showTime(){
+            document.getElementById('timer').textContent=
+              String(Math.floor(seconds/60)).padStart(2,'0')+':'+
+              String(seconds%60).padStart(2,'0');
+          }
+          function start(){
+            if(clock)return;
+            clock=setInterval(()=>{
+              if(seconds>0){seconds--;showTime();}
+              else{clearInterval(clock);clock=null;alert('Отдых завершён!');}
+            },1000);
+          }
+          function reset(){
+            clearInterval(clock);clock=null;seconds=60;showTime();
+          }
+          draw();showTime();
+          </script>
+          </html>
+                  """.trimIndent(), "text/html", "UTF-8", null)
+              }
+          }
+          EOF
+
+      - name: Build APK
+        run: gradle assembleDebug
+
+      - name: Save APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHADOW-SYSTEM-BETA
+          path: app/build/outputs/apk/debug/app-debug.apk
