@@ -23,13 +23,16 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      -       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses
 
       - name: Install Android SDK packages
+        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
         run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
         
 
